@@ -3,23 +3,23 @@ import {rateLimit} from 'express-rate-limit'
 import fs from 'node:fs'
 import {createClient} from '@supabase/supabase-js'
 import {capture,normalize,health} from './capture.mjs'
-if(fs.existsSync('.env'))process.loadEnvFile()
+if(!process.env.TEST_STORE&&fs.existsSync('.env'))process.loadEnvFile()
 const {SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,ADMIN_USER_ID,LOCAL_PASSWORD,RENDER,PORT,CONTACT_EMAIL}=process.env
 const db=SUPABASE_URL?createClient(SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false}}):null
 if(RENDER&&!db)throw Error('Configure Supabase before deployment')
 const bucket=db?.storage.from('captures')
 const unwrap=({data,error})=>{if(error)throw error;return data}
-fs.mkdirSync('.data',{recursive:true})
+const dir=process.env.TEST_STORE||".data";fs.mkdirSync(dir,{recursive:true})
 const app=express()
 if(RENDER)app.set('trust proxy',1)
 const limit=n=>rateLimit({windowMs:60000,limit:n})
 app.use('/api',limit(180),(req,res,next)=>{res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});next()})
 const now=()=>new Date().toISOString()
-const initial={categories:['Construction','Product Marketing','Creative Experiences','AI and Machine Learning','Business Websites','Web Applications','Experimental Projects'],projects:['creative-experiences-intro','perfume-eau-de-parfum'].map((host,i)=>({id:crypto.randomUUID(),url:'https://'+host+'.onrender.com/',title:i?'Perfume — Eau de Parfum':'Beyond the Scroll — Creative Experiences',description:i?'An interactive luxury perfume film, 360° bottle explorer, fragrance discovery quiz, live engraving studio, and demonstration showroom.':'An interactive 3D creative marketing showcase featuring Blender Cycles assets, real-time WebGL2 inspection, material customization, and scroll-driven storytelling.',category:i?'Product Marketing':'Creative Experiences',tags:i?'HTML, CSS, JavaScript':'WebGL2, Blender',image:'/'+i+'.jpg',mobile:'/'+i+'m.jpg',published:true,featured:true,created:now(),status:'Unknown'}))}
-let state=db?unwrap(await db.from('admin_settings').select('data').eq('id','portfolio').maybeSingle())?.data:fs.existsSync('.data/store')?JSON.parse(fs.readFileSync('.data/store')):null
+const initial={categories:['Construction','Product Marketing','Creative Experiences','AI and Machine Learning','Business Websites','Web Applications','Experimental Projects'],projects:['creative-experiences-intro','perfume-eau-de-parfum'].map((host,i)=>({id:crypto.randomUUID(),url:'https://'+host+'.onrender.com/',title:i?'Perfume — Eau de Parfum':'Beyond the Scroll — Creative Experiences',description:i?'An interactive luxury perfume film, 360° bottle explorer, fragrance discovery quiz, live engraving studio, and demonstration showroom.':'An interactive 3D creative marketing showcase featuring Blender Cycles assets, real-time WebGL2 inspection, material customization, and scroll-driven storytelling.',category:i?'Product Marketing':'Creative Experiences',tags:i?'HTML, CSS, JavaScript':'WebGL2, Blender',image:'/'+i+'.jpg',mobile:'/'+i+'m.jpg',published:true,featured:true,created:now(),status:'Online',checked:'2026-12-31T03:42:36Z'}))}
+let state=db?unwrap(await db.from('admin_settings').select('data').eq('id','portfolio').maybeSingle())?.data:fs.existsSync(dir+'/store')?JSON.parse(fs.readFileSync(dir+'/store')):null
 async function save(next){
  if(db)unwrap(await db.rpc('save_portfolio',{state:next}))
- else{fs.writeFileSync('.data/temp',JSON.stringify(next));fs.renameSync('.data/temp','.data/store')}
+ else{fs.writeFileSync(dir+'/temp',JSON.stringify(next));fs.renameSync(dir+'/temp',dir+'/store')}
  state=next
 }
 if(!state)await save(initial)
@@ -32,16 +32,16 @@ app.post('/api/login',limit(6),express.json(),async(req,res)=>{
  const {data}=await createClient(SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}}).auth.signInWithPassword({email,password})
  if(!data.user||data.user.id!==ADMIN_USER_ID)return res.sendStatus(401)
  }else if(!LOCAL_PASSWORD||password!==LOCAL_PASSWORD)return res.sendStatus(401)
- const token=crypto.randomUUID();sessions.set(token,Date.now()+3600000);res.json({token})
+ const token=crypto.randomUUID();sessions.set(token,Date.now()+3600000);res.cookie('media',token,{httpOnly:true,sameSite:'strict',secure:!!RENDER,path:'/api/media'}).json({token})
 })
 app.use('/api',(req,res,next)=>{
  req.token=req.headers.authorization
  req.admin=sessions.get(req.token)>Date.now()
- if(req.path.startsWith('/admin')&&!req.admin)return res.sendStatus(403)
+ if(req.path.toLowerCase().startsWith('/admin')&&!req.admin)return res.sendStatus(403)
  next()
 })
 const visible=p=>p.published&&!p.archived
-const fields='id url title description category tags icon featured created status checked embed'.split(' ')
+const fields='published id url title description category tags icon featured created status checked embed'.split(' ')
 function project(p,admin){
  const out=admin?{...p}:Object.fromEntries(fields.map(k=>[k,p[k]]))
  for(const k of ['image','mobile'])out[k]=p[k]?.startsWith('/')?p[k]:p[k]?'/api/media/'+p.id+'/'+k+'?v='+p[k]:''
@@ -53,18 +53,18 @@ app.get('/api/projects',(req,res)=>{
 })
 app.get('/api/media/:id/:key',async(req,res)=>{
  const {id,key}=req.params,p=state.projects.find(p=>p.id===id)
- if(!p||!['image','mobile'].includes(key)||!p[key]||p[key].startsWith('/')||!visible(p)&&!req.admin)return res.sendStatus(404)
- const buf=db?Buffer.from(await unwrap(await bucket.download(p[key])).arrayBuffer()):fs.readFileSync('.data/'+p[key])
+ if(!p||!['image','mobile'].includes(key)||!p[key]||p[key].startsWith('/')||!visible(p)&&!req.admin&&!(sessions.get(req.headers.cookie?.match(/media=([a-f0-9-]+)/)?.[1])>Date.now()))return res.sendStatus(404)
+ const buf=db?Buffer.from(await unwrap(await bucket.download(p[key])).arrayBuffer()):fs.readFileSync(dir+'/'+p[key])
  res.type(p[key].split('.').pop()).send(buf)
 })
 let events=[]
 if(db){for(;;){let rows=unwrap(await db.from('project_analytics').select('project,day').order('id').range(events.length,events.length+999));events.push(...rows);if(rows.length<1000)break}}
-else if(fs.existsSync('.data/events'))events=fs.readFileSync('.data/events','utf8').trim().split('\n').map(x=>JSON.parse(x))
+else if(!process.env.TEST_STORE&&fs.existsSync(dir+'/events'))events=fs.readFileSync(dir+'/events','utf8').trim().split('\n').map(x=>JSON.parse(x))
 app.post('/api/click/:id',limit(30),async(req,res)=>{
  if(!state.projects.some(p=>p.id===req.params.id&&visible(p)))return res.sendStatus(404)
  const event={project:req.params.id,day:now().slice(0,10)}
  if(db)unwrap(await db.from('project_analytics').insert(event))
- else fs.appendFileSync('.data/events',JSON.stringify(event)+'\n')
+ else fs.appendFileSync(dir+'/events',JSON.stringify(event)+'\n')
  events.push(event);res.sendStatus(204)
 })
 app.use('/api/admin',express.json({limit:'6mb'}))
@@ -80,7 +80,7 @@ async function upload(src){
  if(!match)throw Error()
  const name=crypto.randomUUID()+'.'+match[1],buf=Buffer.from(match[2],'base64')
  if(db)unwrap(await bucket.upload(name,buf,{contentType:'image/'+match[1]}))
- else fs.writeFileSync('.data/'+name,buf)
+ else fs.writeFileSync(dir+'/'+name,buf)
  return name
 }
 app.post('/api/admin/save',async(req,res)=>{
