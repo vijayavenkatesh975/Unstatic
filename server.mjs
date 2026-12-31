@@ -1,3 +1,4 @@
+import { initial } from "./initial.mjs";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
 import fs from "node:fs";
@@ -38,38 +39,6 @@ app.use("/api", limit(180), (req, res, next) => {
   next();
 });
 const now = () => new Date().toISOString();
-const initial = {
-  categories: [
-    "Construction",
-    "Product Marketing",
-    "Creative Experiences",
-    "AI and Machine Learning",
-    "Business Websites",
-    "Web Applications",
-    "Experimental Projects",
-  ],
-  projects: ["creative-experiences-intro", "perfume-eau-de-parfum"].map(
-    (host, i) => ({
-      id: crypto.randomUUID(),
-      url: "https://" + host + ".onrender.com/",
-      title: i
-        ? "Perfume — Eau de Parfum"
-        : "Beyond the Scroll — Creative Experiences",
-      description: i
-        ? "An interactive luxury perfume film, 360° bottle explorer, fragrance discovery quiz, live engraving studio, and demonstration showroom."
-        : "An interactive 3D creative marketing showcase featuring Blender Cycles assets, real-time WebGL2 inspection, material customization, and scroll-driven storytelling.",
-      category: i ? "Product Marketing" : "Creative Experiences",
-      tags: i ? "HTML, CSS, JavaScript" : "WebGL2, Blender",
-      image: "/" + i + ".jpg",
-      mobile: "/" + i + "m.jpg",
-      published: true,
-      featured: true,
-      created: now(),
-      status: "Online",
-      checked: "2026-12-31T03:42:36Z",
-    }),
-  ),
-};
 let state = db
   ? unwrap(
       await db

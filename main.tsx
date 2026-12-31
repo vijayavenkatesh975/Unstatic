@@ -65,7 +65,13 @@ export type Data = {
   email: string;
   events: { day: string; project: string }[];
 };
+const galleryOnly = import.meta.env.MODE === "gallery";
 export async function api(path: string, body?: unknown) {
+  if (galleryOnly) {
+    if (path === "projects") return (await fetch("/gallery.json")).json();
+    if (path.startsWith("click/")) return null;
+    throw Error("Read-only gallery");
+  }
   const r = await fetch("/api/" + path, {
     method: body ? "POST" : "GET",
     headers: {
@@ -239,7 +245,8 @@ function App() {
     [light, H] = useState(localStorage.theme === "light"),
     [fav, F] = useState<string[]>(JSON.parse(localStorage.fav || "[]")),
     [recent, R] = useState<string[]>(JSON.parse(localStorage.recent || "[]"));
-  const admin = location.pathname.replace(/\/$/, "") === "/admin";
+  const admin =
+    !galleryOnly && location.pathname.replace(/\/$/, "") === "/admin";
   async function reload() {
     A(await api("projects"));
   }
@@ -268,7 +275,7 @@ function App() {
   const items = all
     .filter(
       (p) =>
-        (!detail || location.pathname === "/project/" + p.id) &&
+        (!detail || location.pathname.replace(/\/$/, "") === "/project/" + p.id) &&
         (!collection || collection.includes(p.id)) &&
         (!tab || (tab === 1 ? fav : recent).includes(p.id)) &&
         (cat === "All" ||
@@ -346,10 +353,12 @@ function App() {
             <button title="Switch theme" onClick={() => H(!light)}>
               {light ? <Moon /> : <Sun />}
             </button>
-            <a className="btn" href="/admin">
-              <LockKeyhole />
-              Admin
-            </a>
+            {!galleryOnly && (
+              <a className="btn" href="/admin">
+                <LockKeyhole />
+                Admin
+              </a>
+            )}
             <button className="mobile" title="Menu" onClick={() => M("Menu")}>
               <Menu />
             </button>
@@ -593,13 +602,15 @@ function App() {
                 </motion.article>
               ))}
             </div>
-            <footer className="row between">
-              <h2>Have a project in mind?</h2>
-              <button className="btn" onClick={() => M("Project enquiry")}>
-                <Mail />
-                Get in touch
-              </button>
-            </footer>
+            {data?.email && (
+              <footer className="row between">
+                <h2>Have a project in mind?</h2>
+                <button className="btn" onClick={() => M("Project enquiry")}>
+                  <Mail />
+                  Get in touch
+                </button>
+              </footer>
+            )}
           </main>
         </>
       )}
@@ -634,10 +645,12 @@ function App() {
           ) : (
             <div className="stack">
               {nav}
-              <a href="/admin#add">Add website</a>
-              <button onClick={() => M("Project enquiry")}>
-                Project enquiry
-              </button>
+              {!galleryOnly && <a href="/admin#add">Add website</a>}
+              {data?.email && (
+                <button onClick={() => M("Project enquiry")}>
+                  Project enquiry
+                </button>
+              )}
             </div>
           )}
         </Modal>

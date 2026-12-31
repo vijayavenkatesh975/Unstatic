@@ -54,3 +54,7 @@ Public and admin features, device previews, live-link tracking, capture and manu
 Run one server instance. Sessions expire after one hour or restart. The database stores an ordered snapshot and transactional table projections. Do not edit the projections separately. Analytics are loaded in memory. Large collections need pagination, shared sessions and background capture workers. Deleted uploads may remain in the private bucket until cleaned up. Back up both PostgreSQL and Storage. Free instances may sleep or run out of memory on graphics-heavy sites. Keep Chromium updated and isolate capture workloads with network egress controls before allowing untrusted operators. The importer permits public IPv4 destinations on default web ports and checks proxy connection addresses. Do not put private URLs or access tokens into published fields.
 
 See REPORT.md for verification and outstanding release work.
+
+## Public gallery before database setup
+
+For a free Render Static Site use Node 24, build command `npm ci && npm run gallery` and publish directory `gallery-dist`. This standalone build serves only the two public seed projects, with stable project links. It has no authentication, admin API, analytics or background monitoring. CONTACT_EMAIL is optional and public. Use the Docker web service instructions above for the full platform once Supabase is ready.

@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node test.mjs",
     "build": "tsc --noEmit && vite build",
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "gallery": "tsc --noEmit && vite build --mode gallery --outDir gallery-dist && node gallery.mjs"
   },
   "repository": {
     "type": "git",
