@@ -9,7 +9,7 @@
 | Access control | Anonymous save returned 403. Private project omitted. Uploaded thumbnail returned 200 after publication and 404 after archival. Notes, repository and local path omitted after publishing. Local, metadata-service and credential-bearing URL validation cases passed. |
 | Live importer | The guarded endpoint retrieved the Creative Experiences title and both images. Tests behind this workspace's intercepting proxy allowed its untrusted certificate. Production retains TLS validation. |
 | Database | Ran the migration in PGlite with substitute Supabase roles and bucket table. Saved two projects and confirmed anonymous SELECT was denied. Hosted Auth, Storage, PostgREST and RLS integration still need verification. |
-| Deployment | GitHub denied creation and push failed. Render workspace was accessible but no source repository or Supabase configuration was available. No image build or deployment was verified. |
+| Deployment | Superseded by the live Supabase deployment. Public gallery, project details, login page and first-time setup verified. Authenticated cloud writes require a confirmed owner login. |
 
 ## Checks still needed before public release
 

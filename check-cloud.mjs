@@ -18,6 +18,8 @@ try {
   await p.goto(base + "/admin/");
   await p.getByText("Admin sign in").waitFor();
   assert.equal(await p.getByText("Add website").count(), 0);
+  await p.getByText("First time? Set up login").click();
+  await p.getByText("Send confirmation email").waitFor();
   console.log("PASS deep link and protected admin sign-in");
 } finally {
   await b.close();

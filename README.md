@@ -2,7 +2,21 @@
 
 Beyond Static. Built to Experience.
 
-A single-admin portfolio. React, TypeScript, Vite and Tailwind serve the interface, with GSAP, ScrollTrigger, Framer Motion and a procedural canvas ribbon. Express serves the production build and JSON API from one origin. The server owns authentication, storage, URL checks, screenshot capture and analytics.
+A single-admin portfolio. React, TypeScript, Vite and Tailwind serve the interface, with GSAP, ScrollTrigger, Framer Motion and a procedural canvas ribbon. The [live gallery](https://unstatic.onrender.com/) and [admin dashboard](https://unstatic.onrender.com/admin/) use Supabase Auth, PostgreSQL and a private Storage bucket. The Render static build runs npm ci and npm run gallery and serves gallery-dist. The separate free Docker service uses Dockerfile.import and only accepts capture requests from a verified owner session.
+
+## Live setup and storage
+
+Sign in with the approved email. For a new account select First time? Set up login, choose a password, request the confirmation email and confirm it. Return to /admin/ to sign in. If email delivery fails, create the confirmed owner in Supabase Authentication → Users. Set the Supabase Auth Site URL to https://unstatic.onrender.com and allow https://unstatic.onrender.com/admin/ for confirmation redirects. Never share your password.
+
+Open Projects → Add website, paste a deployed URL, check the extracted details and select Published before saving. A free importer may take a minute to wake. Manual entry and uploads remain available. Existing gallery tabs refresh within a minute. Signed media links last five minutes. Hiding a project immediately prevents new public links. The two original seed assets are static files.
+
+Expand Storage to check database and bucket usage. Download Back up projects & images regularly, before deleting projects and before removing images. Store the ZIP privately. It contains notes and project records. It excludes passwords and the source of linked sites. Large backups need available browser memory. Archiving retains images. Saving without images or deleting a record attempts to remove files that are no longer referenced. Verify space in Supabase Storage after cleanup. Keep separate exports of the database and bucket as the portfolio grows.
+
+For a fresh deployment apply migration.sql, usage.sql, access.sql and cleanup.sql in order in a dedicated project. Configure the approved lower-case email in portfolio_private.owner using SQL Editor and initialize public.save_portfolio with the JSON from initial.mjs. Replace the project URL and publishable key in cloud.ts and set SUPABASE_URL and PUBLISHABLE_KEY on the importer. Update the allowed site origin in importer.mjs and importer URL in cloud.ts. Never use a secret key in the browser. The current deployment already has these migrations. Run node check-cloud.mjs with Chromium installed to test public access and first-time setup without submitting credentials.
+
+## Alternative Express deployment
+
+The remaining instructions refer to the alternative Express build and its local tests. The live Render services use the setup above. The Express build includes periodic health checks. The live gallery records status during import.
 
 ## Run locally
 
@@ -38,7 +52,7 @@ git remote set-url origin https://github.com/vijayavenkatesh975/Unstatic.git
 git push -u origin main
 ```
 
-[Deploy the Blueprint on Render](https://dashboard.render.com/blueprint/new?repo=https://github.com/vijayavenkatesh975/Unstatic) after the push. Authorize only this repository. Review render.yaml, retain one free web instance and supply the four environment values above. The Docker build installs Chromium. Check /api/projects, / and /admin using the HTTPS hostname Render assigns. Confirm the response omits notes, repository and path. No production hostname has been verified yet.
+[Deploy the Blueprint on Render](https://dashboard.render.com/blueprint/new?repo=https://github.com/vijayavenkatesh975/Unstatic) after the push. Authorize only this repository. Review render.yaml, retain one free web instance and supply the four environment values above. The Docker build installs Chromium. Check /api/projects, / and /admin using the HTTPS hostname Render assigns. Confirm the response omits notes, repository and path. 
 
 ## Using the portfolio
 
@@ -56,6 +70,3 @@ Run one server instance. Sessions expire after one hour or restart. The database
 
 See REPORT.md for verification and outstanding release work.
 
-## Public gallery before database setup
-
-For a free Render Static Site use Node 24, build command `npm ci && npm run gallery` and publish directory `gallery-dist`. This standalone build serves only the two public seed projects, with stable project links. It has no authentication, admin API, analytics or background monitoring. CONTACT_EMAIL is optional and public. Use the Docker web service instructions above for the full platform once Supabase is ready.
