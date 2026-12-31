@@ -62,16 +62,13 @@ export type Data = {
   projects: Project[];
   categories: string[];
   admin: boolean;
+  usage?: { database: number; images: number; files: number };
   email: string;
   events: { day: string; project: string }[];
 };
 const galleryOnly = import.meta.env.MODE === "gallery";
 export async function api(path: string, body?: unknown) {
-  if (galleryOnly) {
-    if (path === "projects") return (await fetch("/gallery.json")).json();
-    if (path.startsWith("click/")) return null;
-    throw Error("Read-only gallery");
-  }
+  if (galleryOnly) return (await import("./cloud")).cloudApi(path, body);
   const r = await fetch("/api/" + path, {
     method: body ? "POST" : "GET",
     headers: {
@@ -90,6 +87,8 @@ export async function api(path: string, body?: unknown) {
     );
   return r.status === 204 ? null : r.json();
 }
+const projectLink = (id: string) =>
+  (galleryOnly ? "/?project=" : "/project/") + id;
 const base = location.origin,
   params = new URLSearchParams(location.search);
 let timer: number;
@@ -228,7 +227,7 @@ function Preview({
         <button className="primary" onClick={open}>
           Open Live Website <ArrowUpRight />
         </button>
-        <a href={"/project/" + p.id}>Details</a>
+        <a href={projectLink(p.id)}>Details</a>
       </div>
     </Modal>
   );
@@ -245,8 +244,7 @@ function App() {
     [light, H] = useState(localStorage.theme === "light"),
     [fav, F] = useState<string[]>(JSON.parse(localStorage.fav || "[]")),
     [recent, R] = useState<string[]>(JSON.parse(localStorage.recent || "[]"));
-  const admin =
-    !galleryOnly && location.pathname.replace(/\/$/, "") === "/admin";
+  const admin = location.pathname.replace(/\/$/, "") === "/admin";
   async function reload() {
     A(await api("projects"));
   }
@@ -259,7 +257,10 @@ function App() {
       }
     };
     window.addEventListener("keydown", key);
-    const id = setInterval(reload, 60000);
+    const id = setInterval(() => {
+      if (!admin && !document.hidden)
+        reload().catch(() => toast("Refresh failed"));
+    }, 60000);
     return () => {
       clearInterval(id);
       window.removeEventListener("keydown", key);
@@ -270,12 +271,15 @@ function App() {
     localStorage.theme = light ? "light" : "dark";
   }, [light]);
   const all = data?.projects.filter((p) => p.published && !p.archived) || [];
-  const detail = location.pathname.startsWith("/project/"),
+  const detail =
+      params.get("project") || location.pathname.startsWith("/project/"),
     collection = params.get("collection")?.split(",");
   const items = all
     .filter(
       (p) =>
-        (!detail || location.pathname.replace(/\/$/, "") === "/project/" + p.id) &&
+        (!detail ||
+          params.get("project") === p.id ||
+          location.pathname.replace(/\/$/, "") === "/project/" + p.id) &&
         (!collection || collection.includes(p.id)) &&
         (!tab || (tab === 1 ? fav : recent).includes(p.id)) &&
         (cat === "All" ||
@@ -353,12 +357,12 @@ function App() {
             <button title="Switch theme" onClick={() => H(!light)}>
               {light ? <Moon /> : <Sun />}
             </button>
-            {!galleryOnly && (
+            {
               <a className="btn" href="/admin">
                 <LockKeyhole />
                 Admin
               </a>
-            )}
+            }
             <button className="mobile" title="Menu" onClick={() => M("Menu")}>
               <Menu />
             </button>
@@ -592,11 +596,11 @@ function App() {
                       </button>
                       <button
                         title="Share project"
-                        onClick={() => share(base + "/project/" + p.id)}
+                        onClick={() => share(base + projectLink(p.id))}
                       >
                         <Share2 />
                       </button>
-                      <a href={"/project/" + p.id}>Details</a>
+                      <a href={projectLink(p.id)}>Details</a>
                     </div>
                   </div>
                 </motion.article>
@@ -645,7 +649,7 @@ function App() {
           ) : (
             <div className="stack">
               {nav}
-              {!galleryOnly && <a href="/admin#add">Add website</a>}
+              {<a href="/admin#add">Add website</a>}
               {data?.email && (
                 <button onClick={() => M("Project enquiry")}>
                   Project enquiry

@@ -16,3 +16,5 @@ for (const { id } of projects) {
   fs.mkdirSync(folder, { recursive: true });
   fs.copyFileSync("gallery-dist/index.html", folder + "/index.html");
 }
+fs.mkdirSync("gallery-dist/admin", { recursive: true });
+fs.copyFileSync("gallery-dist/index.html", "gallery-dist/admin/index.html");

@@ -9,6 +9,7 @@ export function Admin({
   reload: () => Promise<void>;
 }) {
   const { projects, categories, events } = data;
+  const [setup, setSetup] = useState(false);
   const [tab, T] = useState("Projects"),
     [edit, E] = useState<Partial<Project> | null>(
       location.hash === "#add" ? {} : null,
@@ -41,23 +42,51 @@ export function Admin({
             e.preventDefault();
             const body = Object.fromEntries(new FormData(e.currentTarget));
             run(async () => {
+              if (setup) {
+                await api("setup", body);
+                setSetup(false);
+                M(
+                  "Check your email and confirm the link, then return here to sign in. If you already have an account, use your existing password.",
+                );
+                return;
+              }
               sessionStorage.token = (await api("login", body)).token;
               await reload();
             });
           }}
         >
-          <h2>Admin sign in</h2>
-          <p>Manage your Unstatic portfolio.</p>
+          <h2>{setup ? "Set up admin login" : "Admin sign in"}</h2>
+          <p>
+            {setup
+              ? "Use the approved owner email and choose a private password. Only the verified owner can manage projects."
+              : "Manage your Unstatic portfolio."}
+          </p>
           <input type="email" name="email" placeholder="Email" required />
           <input
             type="password"
             name="password"
-            placeholder="Password"
+            minLength={setup ? 10 : undefined}
+            autoComplete={setup ? "new-password" : "current-password"}
+            placeholder={
+              setup ? "Choose password (10+ characters)" : "Password"
+            }
             required
           />
           <button className="primary" disabled={busy}>
-            Sign in
+            {setup ? "Send confirmation email" : "Sign in"}
           </button>
+          {import.meta.env.MODE === "gallery" && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                M("");
+                setSetup(!setup);
+              }}
+            >
+              {setup ? "Back to sign in" : "First time? Set up login"}
+            </button>
+          )}
           <p>{message}</p>
           <a href="/">Back to portfolio</a>
         </form>
@@ -90,9 +119,12 @@ export function Admin({
   }
   function backup() {
     run(async () => {
-      const r = await fetch("/api/admin/backup", {
-        headers: { Authorization: sessionStorage.token || "" },
-      });
+      const r =
+        import.meta.env.MODE === "gallery"
+          ? await (await import("./cloud")).backupCloud()
+          : await fetch("/api/admin/backup", {
+              headers: { Authorization: sessionStorage.token || "" },
+            });
       if (!r.ok) throw Error("Backup failed. Sign in again and retry.");
       const a = document.createElement("a");
       a.download = "unstatic-" + new Date().toISOString().slice(0, 10) + ".zip";
@@ -163,6 +195,26 @@ export function Admin({
       </aside>
       <div className="stack">
         <h2>{tab}</h2>
+        {data.usage && (
+          <details className="box">
+            <summary>
+              Storage · {(data.usage.images / 1e6).toFixed(1)} MB of images ·{" "}
+              {(data.usage.database / 1e6).toFixed(1)} MB database
+            </summary>
+            <p>
+              {data.usage.files} uploaded files. Back up your projects before
+              removing images. You can save a link without a screenshot.
+              Archiving keeps files.
+            </p>
+            <a
+              href="https://supabase.com/dashboard/org/djceugdcqphrocftdrcb/usage"
+              target="_blank"
+              rel="noopener"
+            >
+              Check plan limits ↗
+            </a>
+          </details>
+        )}
         {!edit && message}
         {tab === "Projects" ? (
           <>
@@ -370,6 +422,20 @@ export function Admin({
               <p>{urls.split("\n").length} more URLs queued for review</p>
             )}
             <span role="alert">{message}</span>
+            {import.meta.env.MODE === "gallery" &&
+              (edit.image || edit.mobile) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    patch({
+                      image: null,
+                      mobile: null,
+                    } as unknown as Partial<Project>)
+                  }
+                >
+                  Save without images
+                </button>
+              )}
             {edit.image && <img className="thumb" src={edit.image} />}
             <label>
               Custom thumbnail
