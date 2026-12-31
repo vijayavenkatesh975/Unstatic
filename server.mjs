@@ -1,3 +1,5 @@
+import yazl from "yazl";
+import { Readable } from "node:stream";
 import { initial } from "./initial.mjs";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
@@ -180,6 +182,48 @@ app.post("/api/click/:id", limit(30), async (req, res) => {
   res.sendStatus(204);
 });
 app.use("/api/admin", express.json({ limit: "6mb" }));
+app.get("/api/admin/backup", (req, res) => {
+  const archive = new yazl.ZipFile();
+  const paths = new Set(
+    state.projects.flatMap((p) => [p.image, p.mobile]).filter(Boolean),
+  );
+  archive.addBuffer(
+    Buffer.from(
+      JSON.stringify(
+        { version: 1, exported: now(), ...state, events },
+        null,
+        2,
+      ),
+    ),
+    "portfolio.json",
+  );
+  for (const path of paths) {
+    if (/^\/[01]m?\.jpg$/.test(path))
+      archive.addFile("public" + path, "public" + path, { compress: false });
+    else if (/^[a-f0-9-]+\.(jpeg|webp|png)$/.test(path)) {
+      if (!db)
+        archive.addFile(dir + "/" + path, "captures/" + path, {
+          compress: false,
+        });
+      else
+        archive.addReadStreamLazy(
+          "captures/" + path,
+          { compress: false },
+          (done) => {
+            bucket
+              .download(path)
+              .then(unwrap)
+              .then((blob) => done(null, Readable.fromWeb(blob.stream())))
+              .catch(done);
+          },
+        );
+    }
+  }
+  res.attachment("unstatic-backup.zip");
+  archive.on("error", () => res.destroy());
+  archive.outputStream.on("error", () => res.destroy()).pipe(res);
+  archive.end();
+});
 app.post("/api/admin/logout", (req, res) => {
   sessions.delete(req.token);
   res.sendStatus(204);

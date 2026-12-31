@@ -44,6 +44,7 @@ git push -u origin main
 
 - In Admin choose Add website. Paste a URL or multiple whitespace-separated URLs. Review each in sequence, using Import website for subsequent entries. Check the title, summary, tags, category and thumbnail. Upload a JPEG, WebP or PNG if extraction fails. The complete JSON request must fit in 6 MB. Select Published and save, or keep a draft private. Refresh screenshots from Edit.
 - Drag project rows to reorder within featured and ordinary groups. Archive hides a project. Duplicate makes a private copy. Remove obsolete category labels from projects manually when changing the category list. CSV and JSON exports contain private fields. They do not back up image binaries.
+- Choose **Back up projects & images** to download a private ZIP containing portfolio.json with project details, categories and analytics plus the referenced thumbnails and mobile screenshots. Save copies securely outside Supabase. This is a manual export. It does not archive the linked websites themselves or include authentication credentials.
 - Use Ctrl+K or Cmd+K for navigation and quick add. Favorites and recent history are browser-local. Share a favorites or category selection as a collection link. Public pages refresh within a minute. Enquiries open the visitor's email client.
 - Analytics count live-link clicks, not unique visitors. Dates use UTC. Health checks run every 30 minutes while awake. HTTP 503 is treated as possible warmup, timeout as unknown and other unsuccessful responses as unreachable.
 

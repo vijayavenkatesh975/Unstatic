@@ -88,6 +88,19 @@ export function Admin({
         );
     });
   }
+  function backup() {
+    run(async () => {
+      const r = await fetch("/api/admin/backup", {
+        headers: { Authorization: sessionStorage.token || "" },
+      });
+      if (!r.ok) throw Error("Backup failed. Sign in again and retry.");
+      const a = document.createElement("a");
+      a.download = "unstatic-" + new Date().toISOString().slice(0, 10) + ".zip";
+      a.href = URL.createObjectURL(await r.blob());
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    });
+  }
   function download(csv: boolean) {
     const fields = Object.keys(
       Object.assign({}, ...projects),
@@ -166,6 +179,9 @@ export function Admin({
               </button>
               <button onClick={() => download(true)}>Export CSV</button>
               <button onClick={() => download(false)}>Export JSON</button>
+              <button onClick={backup} disabled={busy}>
+                Back up projects & images
+              </button>
             </div>
             {projects.map((p, i) => (
               <section

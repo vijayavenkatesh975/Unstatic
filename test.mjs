@@ -117,6 +117,17 @@ try {
   await p.reload();
   await p.getByText("Test Website").waitFor();
   assert.equal((await pub()).projects.length, 2);
+  assert.equal((await fetch(base + "/api/admin/backup")).status, 403);
+  const backup = await fetch(base + "/api/admin/backup", {
+    headers: { Authorization: await p.evaluate(() => sessionStorage.token) },
+  });
+  const bytes = Buffer.from(await backup.arrayBuffer());
+  assert(
+    bytes.includes("portfolio.json") &&
+      bytes.includes("captures/") &&
+      bytes.includes("public/0.jpg"),
+  );
+  console.log("PASS admin-only ZIP backup including uploaded media");
   await click("Publish");
   await p.locator(".box").first().getByText("Make private").waitFor();
   const result = await pub();
