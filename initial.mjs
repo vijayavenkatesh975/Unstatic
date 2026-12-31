@@ -31,3 +31,22 @@ export const initial = {
     }),
   ),
 };
+
+initial.projects.push({
+  "id": "59b138eb-d3fe-4202-aed5-bb2e901028cb",
+  "url": "https://two027-a-new-chapter.onrender.com/",
+  "title": "2027 — A New Chapter",
+  "description": "Wind the clock, flick through memories, release a wish into the night sky and light up 2027 with a personalised greeting.",
+  "category": "Creative Experiences",
+  "tags": "New Year, Interactive, Three.js, Blender, Animation",
+  "image": "/2027.jpg",
+  "mobile": "/2027m.jpg",
+  "published": true,
+  "featured": true,
+  "created": "2026-12-31T09:14:00Z",
+  "status": "Online",
+  "checked": "2026-12-31T09:14:00Z",
+  "archived": false,
+  "embed": true,
+  "icon": "https://two027-a-new-chapter.onrender.com/star.svg"
+});
